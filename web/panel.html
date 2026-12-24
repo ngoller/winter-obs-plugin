@@ -1,0 +1,111 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width"><title>Pixel Burst</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:560px;padding:12px;background:#1b1d23;color:#e8e9ed;font:14px/1.4 "Segoe UI",system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit;background:#2c2f38;border:1px solid #434754;border-radius:6px;padding:8px 10px;min-width:0}
+button{cursor:pointer}button:hover{background:#393d49}button:active{background:#4a4f5e}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #ffb454;outline-offset:1px}
+.row{display:flex;gap:8px;margin:8px 0;align-items:center}.row>.g{flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:8px 0}
+.grid button{padding:12px 4px}
+kbd{font:600 11px ui-monospace,Consolas,monospace;color:#a9adba;margin-left:6px}
+[aria-pressed=true]{background:#cfe9ff;border-color:#cfe9ff;color:#1b1d23}[aria-pressed=true]:hover{background:#e2f2ff}[aria-pressed=true] kbd{color:#44596b}
+.hot{background:#ffb454;border-color:#ffb454;color:#1b1d23;font-weight:700}.hot:hover{background:#ffc579}.hot kbd{color:#5b3a08}
+#msg{background:#4a2d2a;border-radius:6px;padding:8px 10px;margin-bottom:8px}#msg:empty{display:none}
+#pad{position:relative;aspect-ratio:16/9;background:#0e0f13;border:1px solid #434754;border-radius:6px;overflow:hidden;touch-action:none;cursor:crosshair}
+#pad img{width:100%;height:100%;object-fit:fill;display:block;pointer-events:none;user-select:none}
+#dot{position:absolute;width:26%;aspect-ratio:1;border:2px solid #ffb454;border-radius:50%;transform:translate(-50%,-50%);display:none;pointer-events:none}
+h2{font-size:13px;font-weight:600;color:#a9adba;margin:16px 0 0}label{color:#c6c9d3}
+.set{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;margin:8px 0}
+input[type=range]{padding:0;width:100%;accent-color:#ffb454}
+</style></head><body>
+<div id="msg" role="status">Connecting…</div>
+<div class="row"><label for="cam">Camera</label><select id="cam" class="g"></select></div>
+<div class="row"><button id="setup" class="g">Add overlay to this scene</button><button id="vcam" class="g">Start virtual camera</button></div>
+<div id="pad"><img id="view" alt="" hidden><div id="dot"></div></div>
+<div class="row"><label for="pmode">Drag on the picture to</label><select id="pmode" class="g"><option value="push">push the pixels</option><option value="pull">pull them in</option></select></div>
+<h2>Pixels</h2>
+<div class="grid" id="px">
+<button class="hot" data-m="burst">Burst<kbd>1</kbd></button><button data-m="melt">Melt<kbd>2</kbd></button><button data-m="wind">Wind<kbd>3</kbd></button>
+<button data-m="hole">Black hole<kbd>4</kbd></button><button data-m="tornado">Tornado<kbd>5</kbd></button><button data-m="float">Zero-g<kbd>6</kbd></button><button data-m="flip">Fall up<kbd>7</kbd></button><button class="hot" data-m="nova">Supernova<kbd>8</kbd></button>
+<button id="home">Reassemble<kbd>␣</kbd></button></div>
+<h2>Settings</h2>
+<div class="set">
+<label for="keep" title="You stay put while the pixel effects and Glitch hit everything around you">Mask: leave me out<kbd>M</kbd></label><input id="keep" type="checkbox" style="justify-self:start;width:18px;height:18px">
+<label for="cols">Pixel size</label><select id="cols"><option value="64">Chunky</option><option value="128">Medium</option><option value="224" selected>Fine</option><option value="384">Ultra</option><option value="512">Insane</option></select>
+<label for="power">Blast power</label><input id="power" type="range" min="0.3" max="2.5" step="0.1" value="1">
+<label for="back">Come back</label><select id="back"><option value="0">When I press Reassemble</option><option value="2">After 2 seconds</option><option value="4">After 4 seconds</option><option value="8">After 8 seconds</option></select>
+<label for="live">Keep video live</label><input id="live" type="checkbox" checked style="justify-self:start;width:18px;height:18px">
+</div>
+<h2>Quick effects</h2>
+<div class="grid"><button data-f="snow" id="snow" aria-pressed="false">Snow<kbd>S</kbd></button><button data-f="dog">Samoyed<kbd>D</kbd></button><button data-f="trolls">Trolls<kbd>T</kbd></button><button data-f="punch">Zoom punch<kbd>Z</kbd></button><button data-f="freeze">Freeze<kbd>F</kbd></button><button data-f="glitch">Glitch<kbd>G</kbd></button><button data-f="confetti">Confetti<kbd>C</kbd></button></div>
+<form class="row" id="capf"><input id="cap" class="g" maxlength="80" placeholder="Caption text" aria-label="Caption text"><button>Show caption</button></form>
+<div class="row"><button id="reset" class="g">Reset everything and show camera<kbd>Esc</kbd></button></div>
+<script src="/common.js"></script><script>
+const $ = id => document.getElementById(id), obs = new OBS(), NAME = 'Pixel Burst overlay';
+let scene = '', items = [], base = { baseWidth: 1920, baseHeight: 1080 }, vcam = false, timer;
+const say = t => { $('msg').textContent = t; clearTimeout(timer); };
+const flash = t => { say(t); timer = setTimeout(() => say(''), 6000); };
+const guard = f => (...a) => Promise.resolve().then(() => f(...a)).catch(e => flash(e.message));
+for (const id of ['pmode', 'cols', 'power', 'back', 'live', 'keep']) { const e = $(id), k = e.type === 'checkbox' ? 'checked' : 'value';
+  try { const v = localStorage.getItem(id); if (v !== null) e[k] = k === 'checked' ? v === 'true' : v; } catch {}
+  e.addEventListener('change', () => { try { localStorage.setItem(id, e[k]); } catch {} }); }
+async function refresh() {
+  scene = (await obs.req('GetCurrentProgramScene')).currentProgramSceneName;
+  items = (await obs.req('GetSceneItemList', { sceneName: scene })).sceneItems;
+  const list = items.filter(i => i.sourceName !== NAME), old = $('cam').value || (() => { try { return localStorage.getItem('cam'); } catch {} })();
+  $('cam').replaceChildren(...list.map(i => new Option(i.sourceName, i.sourceName)));
+  const pick = list.find(i => i.sourceName === old) || list.find(i => /dshow|v4l2|av_capture/.test(i.inputKind || ''));
+  if (pick) $('cam').value = pick.sourceName;
+  const has = items.some(i => i.sourceName === NAME); $('setup').disabled = has; $('setup').textContent = has ? 'Overlay is in this scene' : 'Add overlay to this scene';
+}
+$('cam').onchange = () => { try { localStorage.setItem('cam', $('cam').value); } catch {} };
+const target = () => { const i = items.find(i => i.sourceName === $('cam').value); if (!i) throw Error('Pick your camera first. It must be in the current OBS scene');
+  if (!items.some(i => i.sourceName === NAME)) throw Error('Press "Add overlay to this scene" first');
+  return { scene, id: i.sceneItemId, source: i.sourceName }; };
+const send = guard(fx => obs.emit({ fx, target: target(), keep: $('keep').checked }));
+const pixels = guard(mode => obs.emit({ fx: 'pixels', mode, target: target(), cols: +$('cols').value, power: +$('power').value, back: +$('back').value, live: $('live').checked, keep: $('keep').checked }));
+const home = guard(() => obs.emit({ fx: 'home' }));
+const reset = guard(async () => { await obs.emit({ fx: 'reset' }); const i = items.find(i => i.sourceName === $('cam').value);
+  if (i) await obs.req('SetSceneItemEnabled', { sceneName: scene, sceneItemId: i.sceneItemId, sceneItemEnabled: true }); });
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => pixels(b.dataset.m));
+document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => send(b.dataset.f));
+$('home').onclick = home; $('reset').onclick = reset;
+$('capf').onsubmit = guard(e => { e.preventDefault(); target(); return obs.emit({ fx: 'caption', text: $('cap').value.trim() }); });
+$('capf').addEventListener('submit', e => e.preventDefault());
+$('setup').onclick = guard(async () => {
+  const { inputs } = await obs.req('GetInputList');
+  if (inputs.some(i => i.inputName === NAME)) await obs.req('CreateSceneItem', { sceneName: scene, sourceName: NAME });
+  else await obs.req('CreateInput', { sceneName: scene, inputName: NAME, inputKind: 'browser_source', inputSettings: {
+    url: location.origin + '/overlay.html', width: base.baseWidth, height: base.baseHeight, fps_custom: true, fps: 60, shutdown: false, restart_when_active: false, reroute_audio: true } });
+  await refresh(); });
+const showV = on => { vcam = on; $('vcam').textContent = on ? 'Stop virtual camera' : 'Start virtual camera'; };
+$('vcam').onclick = guard(async () => showV((await obs.req('ToggleVirtualCam')).outputActive));
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') return reset();
+  if (/INPUT|SELECT/.test(e.target.tagName) || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+  const m = ['burst', 'melt', 'wind', 'hole', 'tornado', 'float', 'flip', 'nova'][e.key - 1], f = { z: 'punch', f: 'freeze', g: 'glitch', c: 'confetti', s: 'snow', d: 'dog', t: 'trolls' }[e.key.toLowerCase()];
+  if (e.key.toLowerCase() === 'm') return $('keep').click();
+  if (m) pixels(m); else if (f) send(f); else if (e.key === ' ') { e.preventDefault(); home(); } });
+// Drag pad
+let down = false, at = [0, 0];
+const move = e => { const r = $('pad').getBoundingClientRect(), c = v => Math.min(1, Math.max(0, v)); at = [c((e.clientX - r.left) / r.width), c((e.clientY - r.top) / r.height)];
+  $('dot').style.cssText = `display:block;left:${at[0] * 100}%;top:${at[1] * 100}%`; };
+const begin = () => ({ target: target(), cols: +$('cols').value, live: $('live').checked, keep: $('keep').checked });
+const poke = (on, start) => obs.ready && obs.emit({ fx: 'pointer', on, start, x: at[0], y: at[1], mode: $('pmode').value }).catch(() => {});
+$('pad').onpointerdown = e => { down = true; $('pad').setPointerCapture(e.pointerId); move(e); guard(() => poke(true, begin()))(); };
+$('pad').onpointermove = e => down && move(e);
+$('pad').onpointerup = $('pad').onpointercancel = () => { down = false; $('dot').style.display = 'none'; poke(false); };
+setInterval(() => down && poke(true), 33);
+// Small live view of the scene
+(async function view() { if (obs.ready && scene && !document.hidden) try {
+  const h = Math.round(480 * base.baseHeight / base.baseWidth); $('view').src = (await obs.req('GetSourceScreenshot', { sourceName: scene, imageFormat: 'jpg', imageWidth: 480, imageHeight: h, imageCompressionQuality: 60 })).imageData; $('view').hidden = false; } catch {}
+  setTimeout(view, 110); })();
+obs.on.status = say;
+obs.on.ready = guard(async () => { base = await obs.req('GetVideoSettings'); $('pad').style.aspectRatio = base.baseWidth + '/' + base.baseHeight; await refresh();
+  try { showV((await obs.req('GetVirtualCamStatus')).outputActive); } catch { $('vcam').disabled = true; } });
+let rt; obs.on.event = (t, d) => { if (t === 'CustomEvent' && d.app === 'pixelburst') { if (d.error) flash(d.error); if ('snowing' in d) $('snow').setAttribute('aria-pressed', d.snowing); }
+  if (/^(CurrentProgramSceneChanged|SceneItemCreated|SceneItemRemoved|InputNameChanged)$/.test(t)) { clearTimeout(rt); rt = setTimeout(guard(refresh), 80); } };
+obs.start();
+</script></body></html>
