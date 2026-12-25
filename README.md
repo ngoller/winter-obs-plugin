@@ -6,6 +6,28 @@ Break your video into thousands of lit 3D pixels, let snow pile up on your head 
 
 Everything runs on your own computer. The figure and hand detection work offline, and no video leaves your machine.
 
+![Two hands press snow into a ball and throw it at the camera](docs/snowball.gif)
+
+### Particle effects
+
+Every particle keeps showing live video from its own spot in the picture, wherever it flies.
+
+| | |
+|---|---|
+| ![The video bursts into pixels, spins into a tornado and comes back together](docs/burst.gif)<br>**Burst, Tornado, Reassemble** | ![The picture collapses to a point and explodes](docs/nova.gif)<br>**Supernova** |
+| ![A glowing black hole pulls the picture into orbit](docs/hole.gif)<br>**Black hole** | ![The same black hole swallows the room while the person stays put](docs/mask.gif)<br>**Black hole with the mask on** |
+| ![The picture melts down into a heap](docs/melt.gif)<br>**Melt** | ![The picture drifts apart](docs/float.gif)<br>**Zero-g** |
+| ![A pointer drags a trail through the pixels](docs/drag.gif)<br>**Drag the pixels by hand** | |
+
+### Snow and visitors
+
+| | |
+|---|---|
+| ![Hands push the snow into heaps](docs/snow.gif)<br>**Snow you can push around** | ![A Samoyed trots across the snow](docs/dog.gif)<br>**Samoyed** |
+| ![Twenty trolls in horned helmets run about](docs/trolls.gif)<br>**Trolls** | |
+
+*Recorded from the real overlay, with a drawn character standing in for the webcam.*
+
 ## What you need
 
 - Windows with [OBS Studio](https://obsproject.com/) (built and used with OBS 33)
